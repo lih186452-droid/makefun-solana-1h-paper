@@ -14,7 +14,7 @@ The bot probes up to two opening leaders with 3% of equity in total. It budgets 
 - Require a positive probe score and scores above 1.5 for up to four confirmed leaders above the five-period EMA. Skip buys when the latest gain exceeds 2.5 times prior stabilized hourly RMS. Allocate by square root of score, capped at 24.5% each. Unallocated capital stays in cash.
 - Rebalance at confirmation and every six hours, ignoring routine changes within six percentage points of equity. Check hourly for scores below -0.75 or losses over 4.5% from cost. This gives holdings room to survive a single mild reversal.
 - At 10% portfolio drawdown, reduce the exposure budget to 35% of normal. At 16%, seek to exit all positions. Gaps and rejected orders can delay exits.
-- From bar 46, rotate 5 USDC positions as needed to target eight fills by bar 48. Execution and risk limits can prevent fills. Stop buying in the last six bars.
+- From bar 52, rotate 5 USDC positions as needed to target at least 11 fills by bar 54. Count only filled orders and retry on later bars while below target, subject to risk limits and the final six-bar cutoff for rotations and buys.
 - Limit slippage to 150 bps. Reserve cash for costs and wait for reported sell proceeds before spending them.
 
 ## Run
@@ -35,17 +35,17 @@ The simulator starts with 10,000 USDC, executes at the next open and deducts 15 
 
 | Bars inclusive | Bot % | Buy & hold % | Excess pp | Fills | Max DD % |
 |---|---:|---:|---:|---:|---:|
-| **0–135** | **-0.087** | **-8.906** | **+8.819** | **8** | **0.087** |
-| 0–71 | -0.087 | -7.085 | +6.998 | 8 | 0.087 |
-| 8–79 | -1.927 | -2.891 | +0.965 | 9 | 2.026 |
-| 16–87 | +0.0004 | -6.629 | +6.629 | 8 | 0.000 |
-| 24–95 | -0.0002 | +1.874 | -1.874 | 10 | 0.001 |
-| 32–103 | -0.032 | +0.017 | -0.049 | 8 | 0.032 |
-| 40–111 | +0.027 | -0.605 | +0.632 | 8 | 0.079 |
-| 48–119 | -0.040 | -4.870 | +4.830 | 8 | 0.040 |
-| 56–127 | -0.028 | -4.347 | +4.319 | 8 | 0.028 |
-| 64–135 | -0.015 | -3.039 | +3.024 | 8 | 0.016 |
+| **0–135** | **-0.088** | **-8.906** | **+8.818** | **12** | **0.088** |
+| 0–71 | -0.088 | -7.085 | +6.997 | 12 | 0.088 |
+| 8–79 | -1.927 | -2.891 | +0.964 | 12 | 2.027 |
+| 16–87 | -0.000 | -6.629 | +6.628 | 12 | 0.000 |
+| 24–95 | -0.001 | +1.874 | -1.875 | 12 | 0.001 |
+| 32–103 | -0.032 | +0.017 | -0.049 | 12 | 0.032 |
+| 40–111 | +0.028 | -0.605 | +0.633 | 12 | 0.079 |
+| 48–119 | -0.041 | -4.870 | +4.829 | 12 | 0.041 |
+| 56–127 | -0.028 | -4.347 | +4.319 | 12 | 0.028 |
+| 64–135 | -0.012 | -3.039 | +3.026 | 12 | 0.016 |
 
-Across nine rolling windows, the bot beat buy-and-hold **7/9 times (77.8%)**. Mean returns were -0.233% versus -3.064%. Mean excess was +2.830 percentage points and median excess was +3.024. Fills averaged 8.3 and ranged from 8 to 10. Worst drawdown was 2.026%. All runs reached eight fills by bar 48 with zero rejects.
+Across nine rolling windows, the bot beat buy-and-hold **7/9 times (77.8%)**. Mean returns were -0.233% versus -3.064%. Mean excess was +2.830 percentage points and median excess was +3.026. Every run recorded 12 fills and zero rejects. Worst drawdown was 2.027%.
 
-Eight hours of confirmation filtered out short rallies that triggered losses with five or six hours. Nine hours produced similar median and worst excess but slightly worse mean excess and drawdown. The overlapping windows informed parameter selection. Both profitable windows earned less than 3 USDC each, and the bot trailed both positive benchmark windows. Rally capture remains unproven.
+Eight hours of confirmation filtered out short rallies that triggered losses with five or six hours. Nine hours produced similar median and worst excess but slightly worse mean excess and drawdown. The overlapping windows informed parameter selection. The only profitable window earned less than 3 USDC, and the bot trailed both positive benchmark windows. Rally capture remains unproven.

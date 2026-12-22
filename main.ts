@@ -47,7 +47,8 @@ function decide(batch: any) {
   const total = leaders.reduce((s, r) => s + Math.sqrt(r.score), 0)
   const orders: any[] = []
   const rebalance = age % 6 === 0 || strongBars === confirmation
-  const reserve = age >= 46 && trades < 8 && age < horizon - 6
+  const remaining = 11 - trades
+  const reserve = age >= 52 && remaining > 0 && age < horizon - 6
   for (const row of rows) {
     const {symbol, close, score} = row
     const pos = account.positions.find(p => p.symbol === symbol)
@@ -58,15 +59,15 @@ function decide(batch: any) {
     const target = leaders.includes(row)
       ? equity * Math.min(.245, budget * Math.sqrt(score) / total) : 0
     const delta = target - value
-    const rotate = reserve && age >= 47 && value < 10e6 && orders.length < 8 - trades
+    const rotate = reserve && age >= 53 && value < 10e6 && orders.length < remaining
     if (qty && (exit || rotate || ((rebalance || dd >= .10) && delta < -.06 * equity))) {
       const sell = exit || rotate || !target ? qty : qty * BigInt(Math.floor(-delta)) / BigInt(value)
       orders.push({...base, side: 'sell', qty: String(sell)})
     } else if (age < horizon - 6 && dd < .16) {
-      // Count both legs of a fallback rotation toward the fill target.
+      // Size for two legs per rotation. Only confirmed fills reduce remaining.
       const normal = rebalance && !exit && (confirmed || age === 0)
         && delta > (age === 0 ? .005 : .06) * equity
-      const small = reserve && !qty && !row.spike && orders.length < Math.ceil((8 - trades) / 2)
+      const small = reserve && !qty && !row.spike && orders.length < Math.ceil(remaining / 2)
       if (!normal && !small) continue
       const amount = Math.floor(Math.min(normal ? delta : 5e6, cash / 1.002, .245 * equity - value))
       if (amount < 2e6) continue
