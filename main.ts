@@ -22,7 +22,9 @@ function signal(bar: any) {
     squares += (prices[i] / prices[i - 1] - 1) ** 2
   }
   const risk = Math.sqrt((squares + 3 * .006 ** 2) / (last + 3))
-  return {symbol, close: BigInt(bar.c), score: momentum / risk, above: price > ema}
+  const priorRisk = Math.sqrt((squares - change(1) ** 2 + 3 * .006 ** 2) / (last + 2))
+  return {symbol, close: BigInt(bar.c), score: momentum / risk, above: price > ema,
+          spike: change(1) > 2.5 * priorRisk}
 }
 
 function decide(batch: any) {
@@ -37,32 +39,34 @@ function decide(batch: any) {
   let cash = Number(account.cash_quote_units)
   peak = Math.max(peak, equity)
   const dd = 1 - equity / peak
-  // Probe at the open. Require three broad closes before scaling up.
-  const confirmed = strongBars >= 3
-  const budget = (confirmed ? .95 * breadth : .10) * (dd >= .16 ? 0 : dd >= .10 ? .35 : 1)
-  const leaders = rows.filter(r => r.score > (age === 0 ? 0 : 1) && r.above).slice(0, 4)
+  const confirmation = 8
+  const confirmed = strongBars >= confirmation
+  const budget = (confirmed ? .90 : .03) * (dd >= .16 ? 0 : dd >= .10 ? .35 : 1)
+  const leaders = rows.filter(r => r.score > (confirmed ? 1.5 : 0) && r.above && !r.spike)
+    .slice(0, confirmed ? 4 : 2)
   const total = leaders.reduce((s, r) => s + Math.sqrt(r.score), 0)
   const orders: any[] = []
-  const rebalance = age % 4 === 0 || strongBars === 3
-  const reserve = age >= 48 && trades < 8 && age < horizon - 6
+  const rebalance = age % 6 === 0 || strongBars === confirmation
+  const reserve = age >= 46 && trades < 8 && age < horizon - 6
   for (const row of rows) {
-    const {symbol, close, score, above} = row
+    const {symbol, close, score} = row
     const pos = account.positions.find(p => p.symbol === symbol)
     const qty = BigInt(pos?.qty ?? 0)
     const value = Number(qty * close / scales.get(symbol)!)
     const base = {symbol, client_id: batch.seq + '-' + symbol, max_slippage_bps: 150}
-    const exit = score <= 0 || !above || dd >= .16 || value < .945 * Number(pos?.cost_quote_units ?? 0)
+    const exit = score < -.75 || dd >= .16 || value < .955 * Number(pos?.cost_quote_units ?? 0)
     const target = leaders.includes(row)
       ? equity * Math.min(.245, budget * Math.sqrt(score) / total) : 0
     const delta = target - value
-    if (qty && (exit || ((rebalance || dd >= .10) && delta < -.04 * equity))) {
-      const sell = exit || !target ? qty : qty * BigInt(Math.floor(-delta)) / BigInt(value)
+    const rotate = reserve && age >= 47 && value < 10e6 && orders.length < 8 - trades
+    if (qty && (exit || rotate || ((rebalance || dd >= .10) && delta < -.06 * equity))) {
+      const sell = exit || rotate || !target ? qty : qty * BigInt(Math.floor(-delta)) / BigInt(value)
       orders.push({...base, side: 'sell', qty: String(sell)})
     } else if (age < horizon - 6 && dd < .16) {
-      // Small fallback allocations rotate out on the next weak signal.
+      // Count both legs of a fallback rotation toward the fill target.
       const normal = rebalance && !exit && (confirmed || age === 0)
-        && delta > (age === 0 ? .005 : .04) * equity
-      const small = reserve && !qty && orders.length < 8 - trades
+        && delta > (age === 0 ? .005 : .06) * equity
+      const small = reserve && !qty && !row.spike && orders.length < Math.ceil((8 - trades) / 2)
       if (!normal && !small) continue
       const amount = Math.floor(Math.min(normal ? delta : 5e6, cash / 1.002, .245 * equity - value))
       if (amount < 2e6) continue
